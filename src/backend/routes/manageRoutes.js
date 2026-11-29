@@ -10,6 +10,7 @@ import {
   getMyRestaurant,
   addMenuItem,
   deleteMenuItem,
+  updateHappyHour,
 } from '../controllers/manageController.js';
 
 const router = express.Router();
@@ -26,5 +27,6 @@ router.delete('/users/:id', requireAuth, requireRole('SUPER_ADMIN'), deleteUser)
 router.get('/mine', requireAuth, requireRole('RESTAURANT_ADMIN'), getMyRestaurant);
 router.post('/mine/menu', requireAuth, requireRole('RESTAURANT_ADMIN'), addMenuItem);
 router.delete('/mine/menu/:itemId', requireAuth, requireRole('RESTAURANT_ADMIN'), deleteMenuItem);
+router.put('/mine/happy-hour', requireAuth, requireRole('RESTAURANT_ADMIN'), updateHappyHour);
 
 export default router;

@@ -120,6 +120,17 @@ function RestaurantPage({ cart, onAdd, onRemove }) {
         </div>
       </div>
 
+      {/* happy hour info */}
+      {restaurant.happyHour?.percent > 0 && (
+        <div
+          className={`happy-banner ${restaurant.happyHour.active ? "on" : ""}`}
+        >
+          {restaurant.happyHour.active
+            ? `Most Happy Hour van: −${restaurant.happyHour.percent}% minden ételre ${restaurant.happyHour.end}-ig!`
+            : `Happy Hour minden nap ${restaurant.happyHour.start}–${restaurant.happyHour.end} között: −${restaurant.happyHour.percent}%`}
+        </div>
+      )}
+
       {/* menu grouped by category */}
       {restaurant.menu.length === 0 && (
         <p className="panel-empty" style={{ marginTop: 32 }}>
@@ -151,7 +162,13 @@ function RestaurantPage({ cart, onAdd, onRemove }) {
                   </div>
 
                   <div className="menu-item-side">
-                    <strong>{item.price} lej</strong>
+                    {/* old price crossed out during the happy hour */}
+                    <strong>
+                      {item.originalPrice && (
+                        <s className="old-price">{item.originalPrice} lej</s>
+                      )}{" "}
+                      {item.price} lej
+                    </strong>
 
                     {qty === 0 ? (
                       <button

@@ -5,6 +5,7 @@ import { useData } from "../../context/DataContext";
 import OrdersPanel from "../../components/OrdersPanel";
 import JobsPanel from "../../components/JobsPanel";
 import "../Dashboard.css";
+import HappyHourPanel from "../../components/HappyHourPanel";
 
 // empty form values for a new menu item
 const emptyItem = {
@@ -258,7 +259,8 @@ function RestaurantDashboard() {
           ))
         )}
       </section>
-
+      <HappyHourPanel restaurant={restaurant} />
+      
       {/* incoming orders with status buttons */}
       <OrdersPanel />
 
