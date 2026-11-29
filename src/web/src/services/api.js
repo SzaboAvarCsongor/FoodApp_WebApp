@@ -28,6 +28,8 @@ const get = (path) => request("GET", path);
 function mapMenuItem(item) {
   return {
     ...item,
+    // set only while the happy hour runs, the old price is crossed out
+    originalPrice: item.original_price ?? null,
     description: item.description || "",
     calories: item.calories ?? 0,
     protein: item.protein ?? 0,
@@ -49,6 +51,12 @@ export function mapRestaurant(row) {
     time: min && max ? `${min}–${max} perc` : "Nincs adat",
     fee: `${row.delivery_fee ?? 0} lej`,
     active: row.is_approved,
+    happyHour: {
+      percent: row.happy_hour_percent ?? 0,
+      start: row.happy_hour_start ? row.happy_hour_start.slice(0, 5) : "",
+      end: row.happy_hour_end ? row.happy_hour_end.slice(0, 5) : "",
+      active: Boolean(row.happy_hour_active),
+    },
   };
 }
 
@@ -96,6 +104,7 @@ function mapOrder(row) {
       : row.reviews || null,
   };
 }
+
 // a job post row with its restaurant or applicants
 function mapJob(row) {
   return {
@@ -105,7 +114,11 @@ function mapJob(row) {
     description: row.description || "",
     createdAt: row.created_at,
     restaurant: row.restaurants
-      ? { id: row.restaurants.id, name: row.restaurants.name, category: row.restaurants.category }
+      ? {
+          id: row.restaurants.id,
+          name: row.restaurants.name,
+          category: row.restaurants.category,
+        }
       : null,
     applications: (row.job_application || []).map((a) => ({
       id: a.id,
@@ -150,7 +163,7 @@ export async function fetchMyOrders(userId) {
   return rows.map(mapOrder);
 }
 
-// the customer id comes from the token on the backend
+// the customer id comes from the token, the prices are recalculated on the backend
 export function createOrder({ restaurantId, address, items, deliveryFee }) {
   const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
   const calories = items.reduce((sum, i) => sum + i.calories * i.qty, 0);
@@ -228,6 +241,11 @@ export function deleteMenuItem(itemId) {
   return request("DELETE", `/api/manage/mine/menu/${itemId}`);
 }
 
+// save the happy hour of my restaurant
+export function saveHappyHour({ percent, start, end }) {
+  return request("PUT", "/api/manage/mine/happy-hour", { percent, start, end });
+}
+
 // orders of my restaurant
 export async function fetchRestaurantOrders() {
   const rows = await get("/api/orders/restaurant");
@@ -266,7 +284,11 @@ export function createJob({ title, type, description }) {
 }
 
 export function deleteJob(jobId) {
-  return request("DELETE", `/api/jobs/${jobId}`);}
+  return request("DELETE", `/api/jobs/${jobId}`);
+}
+
+// ---------- reviews ----------
+
 // rate a delivered order
 export function createReview({ orderId, rating, comment }) {
   return request("POST", "/api/reviews", {

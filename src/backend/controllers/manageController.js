@@ -8,7 +8,7 @@ function generateCode(name) {
 }
 
 const adminFields =
-  'id, name, category, address, image_url, delivery_fee, delivery_time_min, delivery_time_max, is_approved, owner_id, invite_code';
+  'id, name, category, address, image_url, delivery_fee, delivery_time_min, delivery_time_max, is_approved, owner_id, invite_code, happy_hour_percent, happy_hour_start, happy_hour_end';
 
 // ---------- super admin: restaurants ----------
 
@@ -196,4 +196,35 @@ export const deleteMenuItem = async (req, res) => {
   }
 
   res.json({ message: 'Törölve.' });
+};
+
+// restaurant admin: set the happy hour of the own restaurant
+export const updateHappyHour = async (req, res) => {
+  const mine = await findMine(req.user.id);
+  if (!mine) return res.status(404).json({ error: 'Nincs étterem a fiókodhoz.' });
+
+  const percent = Number(req.body.percent);
+  const { start, end } = req.body;
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  if (!Number.isInteger(percent) || percent < 0 || percent > 50) {
+    return res.status(400).json({ error: 'A kedvezmény 0 és 50 százalék között lehet.' });
+  }
+
+  // zero percent switches the happy hour off, otherwise a time window is needed
+  if (percent > 0 && (!timePattern.test(start) || !timePattern.test(end) || start === end)) {
+    return res.status(400).json({ error: 'Adj meg egy érvényes kezdő és záró időpontot.' });
+  }
+
+  const { error } = await supabase
+    .from('restaurants')
+    .update({
+      happy_hour_percent: percent,
+      happy_hour_start: percent > 0 ? start : null,
+      happy_hour_end: percent > 0 ? end : null,
+    })
+    .eq('id', mine.id);
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ message: 'Mentve.' });
 };

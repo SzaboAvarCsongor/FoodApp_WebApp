@@ -42,11 +42,20 @@ function RestaurantCard({ restaurant, isFavorite, onToggleFavorite }) {
         {/* emoji fallback behind the photo */}
         <span className="food-fallback">{restaurant.emoji}</span>
 
-        <img
-          src={restaurant.image}
-          alt={restaurant.name}
-          onError={handleImageError}
-        />
+        {restaurant.image && (
+          <img
+            src={restaurant.image}
+            alt={restaurant.name}
+            onError={handleImageError}
+          />
+        )}
+
+        {/* happy hour badge, only while the discount is running */}
+        {restaurant.happyHour?.active && (
+          <span className="happy-badge">
+            Happy Hour −{restaurant.happyHour.percent}%
+          </span>
+        )}
 
         {/* favorite toggle */}
         <button

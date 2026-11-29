@@ -228,3 +228,25 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* happy hour banner */
+.happy-banner {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #f1ece3;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.happy-banner.on {
+  background: var(--primary);
+  color: #fff;
+}
+
+.old-price {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}

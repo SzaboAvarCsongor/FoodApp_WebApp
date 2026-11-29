@@ -1,41 +1,58 @@
 import { supabase } from '../supabaseClient.js';
+import { isHappyHourNow, discountedPrice } from '../utils/happyHour.js';
 
 export const createOrder = async (req, res) => {
-  const {
-    restaurant_id,
-    delivery_address,
-    delivery_fee,
-    total_price,
-    total_calories,
-    delivery_latitude,
-    delivery_longitude,
-    items,
-  } = req.body;
+  const { restaurant_id, delivery_address, items } = req.body;
 
-  if (!restaurant_id || !delivery_address || !items || items.length === 0) {
+  if (!restaurant_id || !delivery_address || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
       error: 'Hiányzó adatok a rendelés leadásához (restaurant_id, delivery_address, items)!',
     });
   }
 
-  const hasLatitude = delivery_latitude !== undefined && delivery_latitude !== null;
-  const hasLongitude = delivery_longitude !== undefined && delivery_longitude !== null;
-  if (
-    hasLatitude !== hasLongitude ||
-    (hasLatitude &&
-      (typeof delivery_latitude !== 'number' ||
-        typeof delivery_longitude !== 'number' ||
-        !Number.isFinite(delivery_latitude) ||
-        !Number.isFinite(delivery_longitude) ||
-        Number(delivery_latitude) < -90 ||
-        Number(delivery_latitude) > 90 ||
-        Number(delivery_longitude) < -180 ||
-        Number(delivery_longitude) > 180))
-  ) {
-    return res.status(400).json({ error: 'Érvénytelen szállítási koordináták.' });
-  }
-
   try {
+    const { data: restaurant } = await supabase
+      .from('restaurants')
+      .select('id, is_approved, delivery_fee, happy_hour_percent, happy_hour_start, happy_hour_end')
+      .eq('id', restaurant_id)
+      .maybeSingle();
+
+    if (!restaurant || !restaurant.is_approved) {
+      return res.status(404).json({ error: 'Nincs ilyen étterem.' });
+    }
+
+    // prices come from the database, never from the browser
+    const ids = [...new Set(items.map((item) => item.menu_item_id))];
+    const { data: menu, error: menuError } = await supabase
+      .from('menu_items')
+      .select('id, price, calories, is_available')
+      .eq('restaurant_id', restaurant_id)
+      .in('id', ids);
+
+    if (menuError) throw menuError;
+
+    const percent = isHappyHourNow(restaurant) ? restaurant.happy_hour_percent : 0;
+
+    let subtotal = 0;
+    let calories = 0;
+    const rows = [];
+
+    for (const item of items) {
+      const dish = menu.find((m) => m.id === item.menu_item_id);
+      const quantity = Number(item.quantity);
+
+      if (!dish || !dish.is_available || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        return res.status(400).json({ error: 'Hibás vagy már nem elérhető étel a kosárban.' });
+      }
+
+      const unitPrice = percent ? discountedPrice(dish.price, percent) : dish.price;
+      subtotal += unitPrice * quantity;
+      calories += (dish.calories || 0) * quantity;
+      rows.push({ menu_item_id: dish.id, quantity, price_at_time: unitPrice });
+    }
+
+    const deliveryFee = restaurant.delivery_fee || 0;
+
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .insert([
@@ -43,11 +60,9 @@ export const createOrder = async (req, res) => {
           customer_id: req.user.id,
           restaurant_id,
           delivery_address,
-          delivery_latitude: hasLatitude ? Number(delivery_latitude) : null,
-          delivery_longitude: hasLongitude ? Number(delivery_longitude) : null,
-          delivery_fee: delivery_fee || 0,
-          total_price,
-          total_calories: total_calories || null,
+          delivery_fee: deliveryFee,
+          total_price: subtotal + deliveryFee,
+          total_calories: calories || null,
           status: 'PENDING',
         },
       ])
@@ -56,18 +71,15 @@ export const createOrder = async (req, res) => {
 
     if (orderError) throw orderError;
 
-    const orderItemsToInsert = items.map((item) => ({
-      order_id: orderData.id,
-      menu_item_id: item.menu_item_id,
-      quantity: item.quantity,
-      price_at_time: item.price,
-    }));
-
     const { error: itemsError } = await supabase
       .from('order_items')
-      .insert(orderItemsToInsert);
+      .insert(rows.map((row) => ({ order_id: orderData.id, ...row })));
 
-    if (itemsError) throw itemsError;
+    // do not leave an order without items
+    if (itemsError) {
+      await supabase.from('orders').delete().eq('id', orderData.id);
+      throw itemsError;
+    }
 
     res.status(201).json({
       message: 'Rendelés sikeresen rögzítve!',
