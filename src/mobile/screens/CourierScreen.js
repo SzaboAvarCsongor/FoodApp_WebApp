@@ -9,10 +9,39 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Linking
 } from 'react-native';
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchWithAuth } from '../services/api';
 import usePolling from '../hooks/usePolling';
+
+const MISSING_ADDRESS = 'Cím nem érhető el';
+
+const toCoord = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+const buildMapsUrl = (order) => {
+  const { deliveryLatitude: lat, deliveryLongitude: lng, deliveryAddress } = order;
+
+  const hasCoords =
+    lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+  const destination = hasCoords
+    ? `${lat},${lng}`
+    : deliveryAddress && deliveryAddress !== MISSING_ADDRESS
+      ? deliveryAddress
+      : null;
+
+  if (!destination) return null;
+
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    destination
+  )}&travelmode=driving`;
+};
 
 const normalizeOrder = (order) => {
   const restaurant = Array.isArray(order.restaurants)
@@ -32,9 +61,11 @@ const normalizeOrder = (order) => {
     id: order.id,
     status: statuses[order.status] || String(order.status).toLowerCase(),
     restaurantName: restaurant?.name || 'Étterem',
-    restaurantAddress: restaurant?.address || 'Cím nem érhető el',
+    restaurantAddress: restaurant?.address || MISSING_ADDRESS,
     customerName: customer?.full_name || 'Vásárló',
-    deliveryAddress: order.delivery_address || 'Cím nem érhető el',
+    deliveryAddress: order.delivery_address || MISSING_ADDRESS,
+    deliveryLatitude: toCoord(order.delivery_latitude),        
+    deliveryLongitude: toCoord(order.delivery_longitude),
     deliveryFee: order.delivery_fee,
     totalAmount: order.total_price,
     items: (order.order_items || []).map((orderItem) => {
@@ -100,6 +131,25 @@ export default function CourierScreen({ onLogout }) {
     setRefreshing(true);
     loadOrders();
   };
+
+  const handleNavigate = async (order) => {
+  const url = buildMapsUrl(order);
+
+  if (!url) {
+    Alert.alert(
+      'Nincs elérhető cím',
+      'Ehhez a rendeléshez nem érhető el szállítási cím vagy koordináta.'
+    );
+    return;
+  }
+
+  try {
+    await Linking.openURL(url);
+  } catch (error) {
+    console.error('Térkép megnyitási hiba:', error);
+    Alert.alert('Hiba', 'Nem sikerült megnyitni a Google Maps-et.');
+  }
+};
 
   const handleStatusChange = async (orderId, newStatus) => {
     try {
@@ -216,6 +266,10 @@ export default function CourierScreen({ onLogout }) {
                     {order.customerName || 'Vásárló'} — {order.deliveryAddress || 'Kiszállítási cím'}
                   </Text>
                 </View>
+
+                <TouchableOpacity style={styles.navBtn} onPress={() => handleNavigate(order)}>
+                  <Text style={styles.navBtnText}>🧭 Navigáció a címzetthez</Text>
+                </TouchableOpacity>
 
                 <View style={styles.itemsList}>
                   {order.items?.map((item, idx) => (
@@ -535,5 +589,17 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 13,
+  },
+  navBtn: {
+  backgroundColor: '#1E88E5',
+  paddingVertical: 12,
+  borderRadius: 10,
+  alignItems: 'center',
+  marginBottom: 12,
+  },
+  navBtnText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 14,
   },
 });
