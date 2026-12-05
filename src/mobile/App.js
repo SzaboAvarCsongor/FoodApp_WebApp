@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Modal } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Modal, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HomeScreen from './screens/HomeScreen';
@@ -173,6 +173,27 @@ export default function App() {
     setCurrentScreen(screen);
   }
 
+    const applyReorder = (restaurant, items) => {
+    setCartItems(items);
+    setCartRestaurant(restaurant);
+    navigateTo('cart');
+  };
+
+  const handleReorder = (restaurant, items) => {
+    if (cartItems.length === 0) {
+      applyReorder(restaurant, items);
+      return;
+    }
+    Alert.alert(
+      'Kosár felülírása?',
+      'A kosarad jelenlegi tartalma törlődik, és helyébe a korábbi rendelés tételei kerülnek.',
+      [
+        { text: 'Mégse', style: 'cancel' },
+        { text: 'Felülírás', style: 'destructive', onPress: () => applyReorder(restaurant, items) },
+      ]
+    );
+  };
+
   const goBack = () => {
     if(history.length === 0){
       setCurrentScreen('home');
@@ -251,6 +272,7 @@ export default function App() {
         {currentScreen === 'orders' && (
           <OrdersScreen
             onBack={goBack}
+            onReorder={handleReorder}
             onSelectRestaurant={(id) => {
               setSelectedRestaurantId(id);
               navigateTo('restaurant');
