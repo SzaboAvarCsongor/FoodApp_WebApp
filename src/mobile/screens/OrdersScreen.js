@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { fetchWithAuth } from '../services/api';
 import usePolling from '../hooks/usePolling';
+import ReviewCard from '../components/ReviewCard';
 
 const ORDER_STATUSES = {
   pending: { label: 'Feldolgozás alatt ⏳', step: 1 },
@@ -38,12 +39,16 @@ const normalizeOrder = (order) => {
 
   return {
     id: order.id,
+    restaurantId: order.restaurant_id ?? restaurant?.id ?? null,
     restaurantName: restaurant?.name || 'Étterem',
     status: statuses[order.status] || String(order.status).toLowerCase(),
     createdAt: order.created_at
       ? new Date(order.created_at).toLocaleString('hu-HU')
       : '',
     totalAmount: order.total_price,
+    isReviewed: Array.isArray(order.reviews)
+      ? order.reviews.length > 0
+      : Boolean(order.reviews || order.review),
     items: (order.order_items || []).map((orderItem) => {
       const menuItem = Array.isArray(orderItem.menu_items)
         ? orderItem.menu_items[0]
@@ -51,6 +56,7 @@ const normalizeOrder = (order) => {
 
       return {
         id: orderItem.id,
+        menuItemId: orderItem.menu_item_id ?? menuItem?.id ?? null,
         name: menuItem?.name || 'Törölt étel',
         quantity: orderItem.quantity,
         price: orderItem.price_at_time,
@@ -59,11 +65,13 @@ const normalizeOrder = (order) => {
   };
 };
 
-export default function OrdersScreen({ onBack, onSelectRestaurant }) {
+export default function OrdersScreen({ onBack, onSelectRestaurant, onReorder }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [reorderingId, setReorderingId] = useState(null);
+  const [reviewedIds, setReviewedIds] = useState([]);
 
   useEffect(() => {
     loadOrders();
@@ -91,6 +99,67 @@ export default function OrdersScreen({ onBack, onSelectRestaurant }) {
     loadOrders();
   };
 
+  const handleReorder = async (order) => {
+  if (reorderingId !== null) return;
+
+  if (!order.restaurantId) {
+    Alert.alert('Hiba', 'Ehhez a rendeléshez nem azonosítható az étterem.');
+    return;
+  }
+
+  setReorderingId(order.id);
+  try {
+    const [restaurant, menu] = await Promise.all([
+      fetchWithAuth(`/restaurants/${order.restaurantId}`),
+      fetchWithAuth(`/restaurants/${order.restaurantId}/menu`),
+    ]);
+    if (!Array.isArray(menu)) throw new Error('Érvénytelen menü.');
+
+    const menuById = new Map(menu.map((m) => [String(m.id), m]));
+    const cartItems = [];
+    const unavailable = [];
+
+    order.items.forEach((item) => {
+      const current = menuById.get(String(item.menuItemId));
+      if (current) {
+        cartItems.push({ ...current, quantity: item.quantity });
+      } else {
+        unavailable.push(item.name);
+      }
+    });
+
+    if (cartItems.length === 0) {
+      Alert.alert('Nem elérhető', 'A rendelés tételei már nem szerepelnek az étlapon.');
+      return;
+    }
+
+    if (unavailable.length > 0) {
+      Alert.alert(
+        'Néhány tétel nem elérhető',
+        `Nem kerültek a kosárba: ${unavailable.join(', ')}.`
+      );
+    }
+
+    onReorder?.(
+      {
+        id: order.restaurantId,
+        name: restaurant?.name || order.restaurantName,
+        delivery_fee: restaurant?.delivery_fee,
+      },
+      cartItems
+    );
+  } catch (error) {
+      console.error('Újrarendelés hiba:', error);
+      Alert.alert('Hiba', 'Nem sikerült betölteni a rendelést. Próbáld újra.');
+  } finally {
+      setReorderingId(null);
+  }
+};
+
+  const handleReviewed = (orderId) => {
+    setReviewedIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
+  };
+
   usePolling(loadOrders, 10000);
   const activeOrders = orders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled');
   const pastOrders = orders.filter((o) => o.status === 'delivered' || o.status === 'cancelled');
@@ -104,7 +173,7 @@ export default function OrdersScreen({ onBack, onSelectRestaurant }) {
     );
   }
 
-  return (
+ return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={onBack}>
@@ -116,6 +185,7 @@ export default function OrdersScreen({ onBack, onSelectRestaurant }) {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#FF5722']} />
@@ -227,6 +297,25 @@ export default function OrdersScreen({ onBack, onSelectRestaurant }) {
                 ))}
 
                 <View style={styles.pastFooter}>
+                  {order.status === 'delivered' &&
+                    (order.isReviewed || reviewedIds.includes(order.id) ? (
+                      <Text style={styles.reviewedText}>✓ Értékelted ezt a rendelést</Text>
+                    ) : (
+                      <ReviewCard orderId={order.id} onSubmitted={handleReviewed} />
+                    ))}
+                </View>
+                <View>
+                  <TouchableOpacity
+                    style={styles.reorderBtn}
+                    onPress={() => handleReorder(order)}
+                    disabled={reorderingId !== null}
+                  >
+                    {reorderingId === order.id ? (
+                      <ActivityIndicator color="#FF5722" size="small" />
+                    ) : (
+                      <Text style={styles.reorderBtnText}>🔄 Újrarendelés</Text>
+                    )}
+                  </TouchableOpacity>
                   <Text style={styles.pastTotal}>{order.totalAmount} lej</Text>
                 </View>
               </View>
@@ -483,5 +572,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#8A8A8A',
     textAlign: 'center',
+  },
+  pastFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  reorderBtn: {
+    backgroundColor: '#FFF2EB',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    minWidth: 130,
+    alignItems: 'center',
+  },
+  reorderBtnText: {
+    color: '#FF5722',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
+  reviewedText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2E7D32',
+    marginTop: 10,
   },
 });
