@@ -169,3 +169,8 @@ CREATE TABLE job_posts (
 ALTER TABLE job_application ADD COLUMN job_id uuid REFERENCES job_posts(id) ON DELETE CASCADE;
 
 ALTER TABLE reviews ADD CONSTRAINT reviews_rating_check CHECK (rating BETWEEN 1 AND 5);
+
+alter table orders
+  add column courier_latitude double precision,
+  add column courier_longitude double precision,
+  add column courier_location_updated_at timestamptz;

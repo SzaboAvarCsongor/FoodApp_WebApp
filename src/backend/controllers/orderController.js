@@ -274,3 +274,53 @@ export const updateCourierOrderStatus = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+export const updateCourierLocation = async (req, res) => {
+  const { id } = req.params;
+  const { courier_latitude, courier_longitude } = req.body;
+
+  const lat = Number(courier_latitude);
+  const lng = Number(courier_longitude);
+
+  if (
+    courier_latitude == null ||
+    courier_longitude == null ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  ) {
+    return res.status(400).json({ error: 'Érvénytelen koordináták.' });
+  }
+
+  try {
+    const { data: order } = await supabase
+      .from('orders')
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!order) {
+      return res.status(404).json({ error: 'Nincs ilyen rendelés.' });
+    }
+
+    if (order.status !== 'DELIVERING') {
+      return res.status(400).json({ error: 'Csak úton lévő rendelés helyzete frissíthető.' });
+    }
+
+    const { error } = await supabase
+      .from('orders')
+      .update({
+        courier_latitude: lat,
+        courier_longitude: lng,
+        courier_location_updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+
+    if (error) throw error;
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

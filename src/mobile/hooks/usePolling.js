@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 
-export default function usePolling(callback, intervalMs = 10000, enabled = true){
+export default function usePolling(callback, intervalMs = 10000, enabled = true, immediate = false){
     const savedCallback = useRef(callback);
     const inFlight = useRef(false);
 
@@ -38,6 +38,7 @@ export default function usePolling(callback, intervalMs = 10000, enabled = true)
         };
 
         start();
+        if(immediate) tick();   
 
         const sub = AppState.addEventListener('change', (state) => {
             if(state === 'active'){
