@@ -10,7 +10,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "A FoodApp a szállítási cím meghatározásához használja a tartózkodási helyedet."
+          "locationWhenInUsePermission": "A FoodApp a szállítási cím meghatározásához, futárként pedig a kiszállítás alatti helymegosztáshoz használja a tartózkodási helyedet."
         }
       ],
       "expo-status-bar"

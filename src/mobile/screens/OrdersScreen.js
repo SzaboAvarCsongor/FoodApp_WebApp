@@ -12,6 +12,7 @@ import {
 import { fetchWithAuth } from '../services/api';
 import usePolling from '../hooks/usePolling';
 import ReviewCard from '../components/ReviewCard';
+import LiveCourierMap from '../components/LiveCourierMap';
 
 const ORDER_STATUSES = {
   pending: { label: 'Feldolgozás alatt ⏳', step: 1 },
@@ -22,6 +23,24 @@ const ORDER_STATUSES = {
   delivered: { label: 'Kiszállítva 🍕', step: 4 },
   cancelled: { label: 'Törölve ❌', step: 0 },
 };
+
+const toCoord = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+const toPoint = (lat, lng) => {
+  const latitude = toCoord(lat);
+  const longitude = toCoord(lng);
+  return latitude !== null && longitude !== null ? { latitude, longitude } : null;
+};
+
+// a futár jele elavult, ha 90 másodpercnél régebbi (pl. háttérbe került az app)
+const isLocationStale = (order) =>
+  order.courierLocationAt
+    ? Date.now() - new Date(order.courierLocationAt).getTime() > 90000
+    : false;
 
 const normalizeOrder = (order) => {
   const statuses = {
@@ -49,6 +68,9 @@ const normalizeOrder = (order) => {
     isReviewed: Array.isArray(order.reviews)
       ? order.reviews.length > 0
       : Boolean(order.reviews || order.review),
+    courierCoords: toPoint(order.courier_latitude, order.courier_longitude),       
+    deliveryCoords: toPoint(order.delivery_latitude, order.delivery_longitude),   
+    courierLocationAt: order.courier_location_updated_at ?? null,                  
     items: (order.order_items || []).map((orderItem) => {
       const menuItem = Array.isArray(orderItem.menu_items)
         ? orderItem.menu_items[0]
@@ -247,6 +269,27 @@ export default function OrdersScreen({ onBack, onSelectRestaurant, onReorder }) 
                     <Text style={styles.stepSubLabel}>Futárnál</Text>
                     <Text style={styles.stepSubLabel}>Megérkezett</Text>
                   </View>
+
+                  {order.status === 'on_the_way' && (
+                    <View style={styles.liveMapWrapper}>
+                      <View style={styles.liveMapHeader}>
+                        <Text style={styles.liveMapTitle}>🛵 Futár élő helyzete</Text>
+                        <Text style={styles.liveMapSub}>
+                          {!order.courierCoords
+                            ? 'Helyzet lekérése...'
+                            : isLocationStale(order)
+                              ? 'Utolsó ismert helyzet'
+                              : 'Élő GPS jel'}
+                        </Text>
+                      </View>
+                      <View style={styles.liveMapBox}>
+                        <LiveCourierMap
+                          courierCoords={order.courierCoords}
+                          destinationCoords={order.deliveryCoords}
+                        />
+                      </View>
+                    </View>
+                  )}
 
                   <View style={styles.itemsDivider} />
                   {order.items?.map((item, idx) => (
@@ -597,5 +640,36 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#2E7D32',
     marginTop: 10,
+  },
+  liveMapWrapper: {
+    marginTop: 8,
+    marginBottom: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#FFE0D1',
+    backgroundColor: '#FFF2EB',
+  },
+  liveMapHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  liveMapTitle: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#FF5722',
+  },
+  liveMapSub: {
+    fontSize: 11,
+    color: '#7A685D',
+    fontWeight: '600',
+  },
+  liveMapBox: {
+    height: 170,
+    width: '100%',
+    backgroundColor: '#EAE6DF',
   },
 });

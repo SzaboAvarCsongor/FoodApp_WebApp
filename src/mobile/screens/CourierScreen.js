@@ -15,6 +15,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchWithAuth } from '../services/api';
 import usePolling from '../hooks/usePolling';
+import * as Location from 'expo-location';
 
 const MISSING_ADDRESS = 'Cím nem érhető el';
 
@@ -89,6 +90,7 @@ export default function CourierScreen({ onLogout }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [gpsPermission, setGpsPermission] = useState(null);
 
   const loadCourierProfile = useCallback(async () => {
     try {
@@ -189,6 +191,47 @@ export default function CourierScreen({ onLogout }) {
   );
   const completedOrders = orders.filter((o) => o.status === 'delivered');
 
+  const activeIdsKey = activeDeliveries.map((o) => o.id).join(',');
+
+useEffect(() => {
+  if (!activeIdsKey || gpsPermission !== null) return undefined;
+
+  let cancelled = false;
+  Location.requestForegroundPermissionsAsync()
+    .then(({ status }) => {
+      if (!cancelled) setGpsPermission(status === 'granted');
+    })
+    .catch(() => {
+      if (!cancelled) setGpsPermission(false);
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [activeIdsKey, gpsPermission]);
+
+const sharingGps = activeIdsKey !== '' && gpsPermission === true;
+
+const pushLocation = async () => {
+  const { coords } = await Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.Balanced,
+  });
+
+  await Promise.all(
+    activeDeliveries.map((order) =>
+      fetchWithAuth(`/orders/${order.id}/location`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          courier_latitude: coords.latitude,
+          courier_longitude: coords.longitude,
+        }),
+      }).catch((error) => console.log('GPS küldési hiba:', error))
+    )
+  );
+};
+
+usePolling(pushLocation, 10000, sharingGps, true);
+
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
@@ -202,7 +245,15 @@ export default function CourierScreen({ onLogout }) {
     <SafeAreaView style={styles.container}>
       <View style={styles.topHeader}>
         <View>
-          <Text style={styles.roleTag}>FUTÁR MÓD 🛵</Text>
+          <View style={styles.roleRow}>
+            <Text style={styles.roleTag}>FUTÁR MÓD 🛵</Text>
+            {sharingGps && (
+              <View style={styles.gpsLiveBadge}>
+                <View style={styles.liveDot} />
+                <Text style={styles.gpsLiveText}>GPS élő</Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.headerTitle}>Szia, {courierName}!</Text>
         </View>
 
@@ -210,6 +261,12 @@ export default function CourierScreen({ onLogout }) {
           <Text style={styles.logoutText}>Kilépés</Text>
         </TouchableOpacity>
       </View>
+
+      {activeIdsKey !== '' && gpsPermission === false ? (
+        <Text style={styles.errorText}>
+          A helymegosztás ki van kapcsolva, ezért a vásárló nem látja a pozíciódat. Engedélyezd a helyhozzáférést a telefon beállításaiban.
+        </Text>
+      ) : null}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -601,5 +658,30 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  roleRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 8,
+  },
+  gpsLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 4,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#2E7D32',
+  },
+  gpsLiveText: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#2E7D32',
   },
 });

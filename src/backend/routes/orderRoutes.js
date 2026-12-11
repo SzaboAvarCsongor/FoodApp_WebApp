@@ -7,6 +7,7 @@ import {
   getCourierOrders,
   updateOrderStatus,
   updateCourierOrderStatus,
+  updateCourierLocation
 } from '../controllers/orderController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
@@ -23,5 +24,6 @@ router.patch('/:id/status', requireAuth, requireRole('RESTAURANT_ADMIN'), update
 // courier
 router.get('/courier', requireAuth, requireRole('COURIER'), getCourierOrders);
 router.patch('/:id/courier-status', requireAuth, requireRole('COURIER'), updateCourierOrderStatus);
+router.put('/:id/location', requireAuth, requireRole('COURIER'), updateCourierLocation);
 
 export default router;
