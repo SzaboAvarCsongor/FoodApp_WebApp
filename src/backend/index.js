@@ -7,6 +7,7 @@ import authRoutes from './routes/authRoutes.js';
 import manageRoutes from './routes/manageRoutes.js';
 import jobRoutes from './routes/jobRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
+import surpriseRoutes from './routes/surpriseRoutes.js';
 
 dotenv.config();
 
@@ -18,7 +19,8 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/manage', manageRoutes);
-app.use('/api/jobs', jobRoutes); 
+app.use('/api/jobs', jobRoutes);
+app.use('/api/surprise', surpriseRoutes); 
 
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/restaurants', restaurantRoutes);

@@ -49,6 +49,11 @@ function Navbar({ search, onSearchChange, cartCount, onAuthClick }) {
         />
       </label>
 
+      {/* surprise meal */}
+      <Link className="nav-link" to="/surprise">
+      Surprise Meal
+      </Link>
+      
       {/* job board */}
       <Link className="nav-link" to="/jobs">
         Állások

@@ -10,6 +10,7 @@ import RestaurantPage from "./pages/RestaurantPage";
 import CartPage from "./pages/CartPage";
 import OrdersPage from "./pages/OrdersPage";
 import JobsPage from "./pages/JobsPage";
+import SurprisePage from "./pages/SurprisePage";
 import RestaurantDashboard from "./pages/restaurant-admin/Dashboard";
 import SuperAdminDashboard from "./pages/super-admin/Dashboard";
 import "./App.css";
@@ -52,6 +53,38 @@ function App() {
 
       return [...current, { ...item, restaurantId, qty: 1 }];
     });
+  }
+
+  // add several items with their quantity at once (surprise meal)
+  // returns false when the customer keeps the cart of the other restaurant
+  function addManyToCart(restaurantId, items) {
+    if (cart.length > 0 && cart[0].restaurantId !== restaurantId) {
+      const confirmed = window.confirm(
+        "A kosárban másik étterem ételei vannak. Kiüríted és újat kezdesz?"
+      );
+      if (!confirmed) return false;
+
+      setCart(items.map((item) => ({ ...item, restaurantId })));
+      return true;
+    }
+
+    setCart((current) => {
+      const next = [...current];
+
+      for (const item of items) {
+        const index = next.findIndex((entry) => entry.id === item.id);
+
+        if (index >= 0) {
+          next[index] = { ...next[index], qty: next[index].qty + item.qty };
+        } else {
+          next.push({ ...item, restaurantId });
+        }
+      }
+
+      return next;
+    });
+
+    return true;
   }
 
   // remove one item, delete the row when it reaches zero
@@ -108,6 +141,17 @@ function App() {
         <Route
           path="/jobs"
           element={<JobsPage onAuthClick={() => setAuthOpen(true)} />}
+        />
+
+        {/* surprise meal, the page asks for login itself */}
+        <Route
+          path="/surprise"
+          element={
+            <SurprisePage
+              onAddMany={addManyToCart}
+              onAuthClick={() => setAuthOpen(true)}
+            />
+          }
         />
 
         {/* cart is visible without login, ordering needs login */}
