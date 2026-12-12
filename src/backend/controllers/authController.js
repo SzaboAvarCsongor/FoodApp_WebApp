@@ -50,6 +50,7 @@ export const login = async (req, res) => {
 
   res.json({
     token: data.session.access_token,
+    refreshToken: data.session.refresh_token,
     user: {
       id: profile.id,
       fullName: profile.full_name,
@@ -57,6 +58,27 @@ export const login = async (req, res) => {
       role: profile.role,
       restaurantId,
     },
+  });
+};
+
+export const refresh = async (req, res) => {
+  const { refreshToken } = req.body;
+  if (typeof refreshToken !== 'string' || !refreshToken) {
+    return res.status(400).json({ error: 'Hiányzó frissítő token.' });
+  }
+
+  const { data, error } = await supabaseAuth.auth.refreshSession({ refresh_token: refreshToken });
+
+  if (error && (error.status >= 500 || error.name === 'AuthRetryableFetchError')) {
+    return res.status(502).json({ error: 'A bejelentkezési szolgáltatás nem érhető el.' });
+  }
+  if (error || !data.session) {
+    return res.status(401).json({ error: 'Érvénytelen vagy lejárt belépés.' });
+  }
+
+  res.json({
+    token: data.session.access_token,
+    refreshToken: data.session.refresh_token,
   });
 };
 

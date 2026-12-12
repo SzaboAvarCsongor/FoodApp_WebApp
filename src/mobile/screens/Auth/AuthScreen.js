@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
   TextInput,
@@ -11,8 +10,9 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL } from '../services/api';
+import { API_BASE_URL } from '../../services/api';
+import { saveSession } from "../../services/session";
+import { styles } from './styles';
 
 export default function AuthScreen({ onNavigateToHome }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -85,8 +85,7 @@ export default function AuthScreen({ onNavigateToHome }) {
         } else if (!data.token || !data.user) {
           showError('A szerver válasza hiányos: nem érkezett felhasználói munkamenet.');
         } else {
-          await AsyncStorage.setItem('userToken', data.token);
-          await AsyncStorage.setItem('userData', JSON.stringify(data.user));
+          await saveSession({ token: data.token, refreshToken: data.refreshToken, user: data.user });
           onNavigateToHome?.(data.user);
         }
       } else {
@@ -280,141 +279,3 @@ export default function AuthScreen({ onNavigateToHome }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContainer: {
-    paddingVertical: 20,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-    flexGrow: 1,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 30,
-    marginTop: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FF5722',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#6c757d',
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#e9ecef',
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 24,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderRadius: 10,
-  },
-  activeTab: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#6c757d',
-  },
-  activeTabText: {
-    color: '#212529',
-  },
-  form: {
-    width: '100%',
-  },
-  inputContainer: {
-    marginBottom: 18,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#343a40',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#ced4da',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#212529',
-  },
-  roleContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  roleBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: '#ced4da',
-    borderRadius: 8,
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-  },
-  roleBtnActive: {
-    backgroundColor: '#FF5722',
-    borderColor: '#FF5722',
-  },
-  roleText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#495057',
-  },
-  roleTextActive: {
-    color: '#ffffff',
-  },
-  message: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  messageError: {
-    color: '#C62828',
-  },
-  messageSuccess: {
-    color: '#2E7D32',
-  },
-  submitButton: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#FF5722',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-});
