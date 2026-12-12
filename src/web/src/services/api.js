@@ -297,3 +297,16 @@ export function createReview({ orderId, rating, comment }) {
     comment,
   });
 }
+
+// ---------- surprise meal ----------
+
+// the backend picks a menu for the budget and the nutrition goals
+export function fetchSurprise({ restaurantId, budget, calories, protein, wish }) {
+  return request("POST", "/api/surprise", {
+    restaurant_id: restaurantId,
+    budget,
+    calories,
+    protein,
+    wish,
+  });
+}
