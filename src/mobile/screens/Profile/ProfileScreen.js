@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
   SafeAreaView,
@@ -12,13 +11,17 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fetchWithAuth } from '../services/api';
+import { fetchWithAuth } from '../../services/api';
+import ScreenHeader from '../../components/ui/ScreenHeader';
+import { styles } from './styles';
+import { colors } from '../../theme';
 
 export default function ProfileScreen({
   onBack,
   onNavigateToAuth,
   onNavigateToOrders,
   onNavigateToCart,
+  onSaveAddress,
   onLogout,
 }) {
   const [user, setUser] = useState(null);
@@ -64,7 +67,7 @@ export default function ProfileScreen({
 
   const handleSaveAddress = async () => {
     try {
-      await AsyncStorage.setItem('deliveryAddress', address.trim());
+      await onSaveAddress(address.trim());
       setIsEditingAddress(false);
       if (Platform.OS !== 'web') {
         Alert.alert('Mentve', 'A szállítási címedet elmentettük.');
@@ -95,7 +98,7 @@ export default function ProfileScreen({
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#FF5722" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </SafeAreaView>
     );
   }
@@ -119,13 +122,7 @@ export default function ProfileScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>← Vissza</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Profilom</Text>
-        <View style={{ width: 60 }} />
-      </View>
+      <ScreenHeader title="Profilom" onBack={onBack} />
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll}>
         {!user ? (
@@ -218,240 +215,3 @@ export default function ProfileScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE1',
-  },
-  backButton: {
-    paddingVertical: 4,
-  },
-  backButtonText: {
-    fontSize: 14,
-    color: '#666666',
-    fontWeight: '600',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  scroll: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
-  guestCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginTop: 20,
-  },
-  guestAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#FFF2EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  guestAvatarIcon: {
-    fontSize: 32,
-  },
-  guestTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 8,
-  },
-  guestSubtitle: {
-    fontSize: 14,
-    color: '#777777',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  loginBtn: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 14,
-    width: '100%',
-    alignItems: 'center',
-  },
-  loginBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  profileCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 16,
-  },
-  avatarCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: '#FF5722',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  avatarText: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
-  userName: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 4,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: '#777777',
-    marginBottom: 12,
-  },
-  roleBadge: {
-    backgroundColor: '#FFF2EB',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  roleBadgeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 16,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  editLink: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#FF5722',
-  },
-  addressDisplay: {
-    fontSize: 14,
-    color: '#555555',
-    lineHeight: 20,
-  },
-  addressEditBox: {
-    gap: 10,
-    marginTop: 4,
-  },
-  addressInput: {
-    backgroundColor: '#FAF8F5',
-    borderWidth: 1,
-    borderColor: '#E8E3D9',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1A1A1A',
-  },
-  saveAddressBtn: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  saveAddressText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-  menuCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 24,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 16,
-  },
-  menuItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  menuIcon: {
-    fontSize: 18,
-  },
-  menuItemText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1A1A1A',
-  },
-  menuArrow: {
-    fontSize: 16,
-    color: '#999999',
-    fontWeight: 'bold',
-  },
-  menuDivider: {
-    height: 1,
-    backgroundColor: '#F0ECE1',
-  },
-  logoutBtn: {
-    backgroundColor: '#FFF2EB',
-    borderWidth: 1,
-    borderColor: '#FFD5C2',
-    paddingVertical: 15,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  logoutBtnText: {
-    color: '#D84315',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-});

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
   SafeAreaView,
@@ -9,26 +8,24 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { fetchWithAuth } from '../services/api';
+import { fetchWithAuth } from '../../services/api';
+import { styles } from './styles';
+import { colors } from '../../theme';
 
 export default function RestaurantDetailScreen({
   restaurantId,
   cartCount = 0,
+  cartItems = [],
+  cartRestaurantId = null,
   onBack,
   onNavigateToCart,
   onAddToCart,
+  onUpdateQuantity,
 }) {
   const [restaurant, setRestaurant] = useState(null);
   const [menuItems, setMenuItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [justAddedId, setJustAddedId] = useState(null);
-
-  useEffect(() => {
-    if (justAddedId == null) return undefined;
-    const timer = setTimeout(() => setJustAddedId(null), 1200);
-    return () => clearTimeout(timer);
-  }, [justAddedId]);
 
   useEffect(() => {
     let active = true;
@@ -77,18 +74,35 @@ export default function RestaurantDetailScreen({
   }, [restaurantId]);
 
   const handleAdd = (item) => {
-    const added = onAddToCart?.(item, {
+    onAddToCart?.(item, {
       id: restaurantId,
       name: restaurant?.name,
       delivery_fee: restaurant?.delivery_fee,
     });
-    if (added !== false) setJustAddedId(item.id);
   };
+
+  // csak az ehhez az étteremhez tartozó kosártételeket vesszük figyelembe
+  const cartHere =
+    cartRestaurantId != null && String(cartRestaurantId) === String(restaurantId) ? cartItems : [];
+
+  const quantityOf = (itemId) => cartHere.find((entry) => entry.id === itemId)?.quantity ?? 0;
+
+  const totals = cartHere.reduce(
+    (sum, entry) => ({
+      items: sum.items + entry.quantity,
+      price: sum.price + Number(entry.price || 0) * entry.quantity,
+      calories: sum.calories + Number(entry.calories || 0) * entry.quantity,
+      protein: sum.protein + Number(entry.protein || 0) * entry.quantity,
+      carbs: sum.carbs + Number(entry.carbs || 0) * entry.quantity,
+      fat: sum.fat + Number(entry.fat || 0) * entry.quantity,
+    }),
+    { items: 0, price: 0, calories: 0, protein: 0, carbs: 0, fat: 0 }
+  );
 
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#FF5722" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </SafeAreaView>
     );
   }
@@ -108,6 +122,10 @@ export default function RestaurantDetailScreen({
   const deliveryFee = restaurant?.delivery_fee ? `${restaurant.delivery_fee} lej` : 'Ingyenes';
 
   const categoryNames = Object.keys(groupedMenu);
+
+  const happyStart = restaurant?.happy_hour_start?.slice(0, 5);
+  const happyEnd = restaurant?.happy_hour_end?.slice(0, 5);
+  const happyOn = Boolean(restaurant?.happy_hour_active);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -160,6 +178,16 @@ export default function RestaurantDetailScreen({
           </View>
 
           {loadError ? <Text style={styles.errorText}>{loadError}</Text> : null}
+
+          {restaurant?.happy_hour_percent > 0 ? (
+            <View style={[styles.happyBanner, happyOn && styles.happyBannerOn]}>
+              <Text style={[styles.happyBannerText, happyOn && styles.happyBannerTextOn]}>
+                {happyOn
+                  ? `Most Happy Hour van: −${restaurant.happy_hour_percent}% minden ételre ${happyEnd}-ig!`
+                  : `Happy Hour minden nap ${happyStart}–${happyEnd} között: −${restaurant.happy_hour_percent}%`}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.menuContainer}>
@@ -175,43 +203,61 @@ export default function RestaurantDetailScreen({
                 <View key={item.id} style={styles.itemCard}>
                   <View style={styles.itemHeaderRow}>
                     <Text style={styles.itemName}>{item.name}</Text>
-                    <Text style={styles.itemPrice}>{item.price} lej</Text>
+                    <View style={styles.priceBox}>
+                      {item.original_price != null && (
+                        <Text style={styles.oldPrice}>{item.original_price} lej</Text>
+                      )}
+                      <Text style={styles.itemPrice}>{item.price} lej</Text>
+                    </View>
                   </View>
 
                   <Text style={styles.itemDescription}>{item.description}</Text>
 
                   <View style={styles.itemFooterRow}>
                     <View style={styles.macroBadges}>
-                      {item.kcal != null && (
+                      {item.calories != null && (
                         <View style={styles.macroBadge}>
-                          <Text style={styles.macroText}>{item.kcal} kcal</Text>
+                          <Text style={styles.macroText}>{item.calories} kcal</Text>
                         </View>
                       )}
                       {item.protein != null && (
                         <View style={styles.macroBadge}>
-                          <Text style={styles.macroText}>F {item.protein}</Text>
+                          <Text style={styles.macroText}>F {item.protein} g</Text>
                         </View>
                       )}
                       {item.carbs != null && (
                         <View style={styles.macroBadge}>
-                          <Text style={styles.macroText}>Sz {item.carbs}</Text>
+                          <Text style={styles.macroText}>Sz {item.carbs} g</Text>
                         </View>
                       )}
                       {item.fat != null && (
                         <View style={styles.macroBadge}>
-                          <Text style={styles.macroText}>Zs {item.fat}</Text>
+                          <Text style={styles.macroText}>Zs {item.fat} g</Text>
                         </View>
                       )}
                     </View>
 
-                    <TouchableOpacity
-                      style={styles.addToCartBtn}
-                      onPress={() => handleAdd(item)}
-                    >
-                      <Text style={styles.addToCartText}>
-                        {justAddedId === item.id ? '✓ Hozzáadva' : '+ Kosárba'}
-                      </Text>
-                    </TouchableOpacity>
+                    {quantityOf(item.id) === 0 ? (
+                      <TouchableOpacity
+                        style={styles.addToCartBtn}
+                        onPress={() => handleAdd(item)}
+                      >
+                        <Text style={styles.addToCartText}>+ Kosárba</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <View style={styles.qtyControl}>
+                        <TouchableOpacity
+                          style={styles.qtyBtn}
+                          onPress={() => onUpdateQuantity?.(item.id, -1)}
+                        >
+                          <Text style={styles.qtyBtnText}>−</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.qtyValue}>{quantityOf(item.id)}</Text>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => handleAdd(item)}>
+                          <Text style={styles.qtyBtnText}>+</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 </View>
               ))}
@@ -219,215 +265,24 @@ export default function RestaurantDetailScreen({
           ))}
         </View>
       </ScrollView>
+
+      {totals.items > 0 && (
+        <TouchableOpacity
+          style={styles.cartSummary}
+          onPress={onNavigateToCart}
+          activeOpacity={0.9}
+        >
+          <View style={styles.cartSummaryInfo}>
+            <Text style={styles.cartSummaryTitle}>
+              {totals.items} tétel · {totals.price} lej
+            </Text>
+            <Text style={styles.cartSummarySub}>
+              {totals.calories} kcal · F {totals.protein} g · Sz {totals.carbs} g · Zs {totals.fat} g
+            </Text>
+          </View>
+          <Text style={styles.cartSummaryAction}>Kosár →</Text>
+        </TouchableOpacity>
+      )}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-  },
-  backButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButtonText: {
-    fontSize: 14,
-    color: '#666666',
-    fontWeight: '600',
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingRight: 16,
-  },
-  cartBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#1E1E1E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  cartIcon: {
-    fontSize: 18,
-  },
-  cartBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: '#FF5722',
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  imageContainer: {
-    paddingHorizontal: 16,
-    marginBottom: 16,
-  },
-  heroImage: {
-    width: '100%',
-    height: 200,
-    borderRadius: 16,
-  },
-  heroPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFF2EB',
-  },
-  heroPlaceholderIcon: {
-    fontSize: 56,
-  },
-  detailsHeader: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-  },
-  categoryBadge: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#FF5722',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  restaurantTitle: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 12,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  statChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFEBE4',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 4,
-  },
-  starIcon: {
-    color: '#FFB800',
-    fontSize: 12,
-  },
-  statIcon: {
-    fontSize: 12,
-  },
-  statText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#444444',
-  },
-  errorText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: '#C62828',
-  },
-  emptyText: {
-    textAlign: 'center',
-    fontSize: 14,
-    color: '#666666',
-    paddingVertical: 24,
-  },
-  menuContainer: {
-    paddingHorizontal: 16,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 12,
-  },
-  itemCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 12,
-  },
-  itemHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 6,
-  },
-  itemName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    flex: 1,
-    paddingRight: 8,
-  },
-  itemPrice: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  itemDescription: {
-    fontSize: 13,
-    color: '#777777',
-    marginBottom: 14,
-    lineHeight: 18,
-  },
-  itemFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  macroBadges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    flex: 1,
-  },
-  macroBadge: {
-    backgroundColor: '#FFF2EB',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  macroText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  addToCartBtn: {
-    backgroundColor: '#FFF2EB',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  addToCartText: {
-    color: '#FF5722',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-});

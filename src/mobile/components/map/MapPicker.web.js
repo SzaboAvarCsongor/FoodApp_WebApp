@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors } from '../../theme';
 
 export default function MapPicker({ coords }) {
   const mapUrl = `https://maps.google.com/maps?q=${coords.latitude},${coords.longitude}&z=15&output=embed`;
@@ -37,7 +38,7 @@ const styles = StyleSheet.create({
   },
   webHintText: {
     fontSize: 11,
-    color: '#555555',
+    color: colors.textSoft,
     textAlign: 'center',
   },
 });

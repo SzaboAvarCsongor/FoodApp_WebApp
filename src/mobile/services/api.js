@@ -1,44 +1,49 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
+import { API_BASE_URL } from './config';
+import { getToken, refreshSession, expireSession } from './session';
 
-const getDefaultHost = () => {
-  if (Platform.OS === 'web') return window.location.hostname;
+export { API_BASE_URL };
 
-  const hostUri = Constants.expoConfig?.hostUri;
-  if (hostUri) return hostUri.split(':')[0];
-
-  return Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
-};
-
-export const API_BASE_URL = (
-  process.env.EXPO_PUBLIC_API_URL || `http://${getDefaultHost()}:3000/api`
-).replace(/\/+$/, '');
-
-export const fetchWithAuth = async (endpoint, options = {}) => {
-  const token = await AsyncStorage.getItem('userToken');
-
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
-
+const send = async (endpoint, options, token) => {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   });
 
-  const responseText = await response.text();
+  const text = await response.text();
   let data = null;
   try {
-    data = responseText ? JSON.parse(responseText) : null;
+    data = text ? JSON.parse(text) : null;
   } catch {
     throw new Error('A szerver érvénytelen választ küldött.');
   }
+  return { response, data };
+};
 
-  if (!response.ok) {
-    throw new Error(data?.error || data?.message || 'Hiba történt a kérés során.');
+export const fetchWithAuth = async (endpoint, options = {}) => {
+  const token = await getToken();
+  let result = await send(endpoint, options, token);
+
+  if (result.response.status === 401 && token) {
+    // ha közben egy másik kérés már megújította a tokent, azt használjuk
+    const current = await getToken();
+    const freshToken = current && current !== token ? current : await refreshSession();
+
+    if (freshToken) result = await send(endpoint, options, freshToken);
+
+    if (!freshToken || result.response.status === 401) {
+      await expireSession();
+      const error = new Error('A munkamenet lejárt, jelentkezz be újra.');
+      error.sessionExpired = true;
+      throw error;
+    }
   }
-  return data;
+
+  if (!result.response.ok) {
+    throw new Error(result.data?.error || result.data?.message || 'Hiba történt a kérés során.');
+  }
+  return result.data;
 };
