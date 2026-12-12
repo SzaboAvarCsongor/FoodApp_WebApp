@@ -8,7 +8,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { fetchWithAuth } from '../services/api';
+import { colors, radius } from '../theme';
 
+// Értékelő űrlap egy kiszállított rendeléshez (a web ReviewForm párja).
+// Teljes szélességű blokk: a szülő kártya adja a külső margót.
 export default function ReviewCard({ orderId, onSubmitted }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -56,7 +59,7 @@ export default function ReviewCard({ orderId, onSubmitted }) {
         {[1, 2, 3, 4, 5].map((star) => (
           <TouchableOpacity
             key={star}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             onPress={() => {
               setRating(star);
               setErrorMessage('');
@@ -72,7 +75,7 @@ export default function ReviewCard({ orderId, onSubmitted }) {
         value={comment}
         onChangeText={setComment}
         placeholder="Megjegyzés (nem kötelező)"
-        placeholderTextColor="#999999"
+        placeholderTextColor={colors.muted}
         maxLength={250}
         returnKeyType="done"
       />
@@ -85,7 +88,7 @@ export default function ReviewCard({ orderId, onSubmitted }) {
         disabled={submitting}
       >
         {submitting ? (
-          <ActivityIndicator color="#FFFFFF" size="small" />
+          <ActivityIndicator color={colors.white} size="small" />
         ) : (
           <Text style={styles.submitBtnText}>Értékelés küldése</Text>
         )}
@@ -96,54 +99,56 @@ export default function ReviewCard({ orderId, onSubmitted }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFF2EB',
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 12,
+    alignSelf: 'stretch',
+    backgroundColor: colors.primarySoft,
+    borderRadius: 16,
+    padding: 16,
   },
   title: {
     fontSize: 15,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 8,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 10,
   },
   starsRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginBottom: 12,
+    gap: 8,
+    marginBottom: 14,
   },
   star: {
-    fontSize: 30,
-    color: '#FFB800',
+    fontSize: 32,
+    lineHeight: 36,
+    color: colors.star,
   },
   input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    height: 46,
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     fontSize: 14,
-    color: '#1A1A1A',
+    color: colors.text,
     marginBottom: 12,
   },
   errorText: {
-    color: '#C62828',
+    color: colors.danger,
     fontSize: 12,
     marginBottom: 10,
   },
   submitBtn: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 12,
-    borderRadius: 24,
+    backgroundColor: colors.primary,
+    height: 46,
+    borderRadius: radius.pill,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   submitBtnDisabled: {
     opacity: 0.7,
   },
   submitBtnText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+    color: colors.white,
+    fontWeight: '700',
     fontSize: 14,
   },
 });

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
   SafeAreaView,
@@ -10,7 +9,9 @@ import {
   TextInput,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fetchWithAuth } from '../services/api';
+import { fetchWithAuth } from '../../services/api';
+import { styles } from './styles';
+import ScreenHeader from '../../components/ui/ScreenHeader';
 
 const DEFAULT_DELIVERY_FEE = 790;
 
@@ -150,13 +151,7 @@ export default function CartScreen({
   if (cartItems.length === 0) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <Text style={styles.backButtonText}>← Vissza</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Kosár</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <ScreenHeader title="Kosár" onBack={onBack} />
 
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>🛒</Text>
@@ -174,15 +169,15 @@ export default function CartScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>← Vissza</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Kosár ({cartItems.length})</Text>
-        <TouchableOpacity onPress={onClearCart}>
-          <Text style={styles.clearText}>Törlés</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={`Kosár (${cartItems.length})`}
+        onBack={onBack}
+        right={
+          <TouchableOpacity onPress={onClearCart}>
+            <Text style={styles.clearText}>Törlés</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll}>
         <View style={styles.section}>
@@ -290,264 +285,3 @@ export default function CartScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE1',
-  },
-  headerSpacer: {
-    width: 60,
-  },
-  backButton: {
-    paddingVertical: 4,
-  },
-  backButtonText: {
-    fontSize: 14,
-    color: '#666666',
-    fontWeight: '600',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  clearText: {
-    fontSize: 13,
-    color: '#FF5722',
-    fontWeight: '600',
-  },
-  scroll: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  section: {
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 12,
-  },
-  cartCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-  },
-  itemInfo: {
-    marginBottom: 10,
-  },
-  itemName: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 2,
-  },
-  itemUnitPrice: {
-    fontSize: 12,
-    color: '#8A8A8A',
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  quantityContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF2EB',
-    borderRadius: 20,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    gap: 12,
-  },
-  qtyBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qtyBtnText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  qtyText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  itemTotalPrice: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  removeBtn: {
-    padding: 6,
-  },
-  removeBtnText: {
-    fontSize: 16,
-  },
-  addressCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 16,
-  },
-  addressHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  addressTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  mapBtn: {
-    backgroundColor: '#FFF2EB',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  mapBtnText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  addressInput: {
-    backgroundColor: '#FAF8F5',
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: '#1A1A1A',
-  },
-  summaryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    marginBottom: 30,
-  },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 12,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  summaryLabel: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1A1A1A',
-  },
-  totalRow: {
-    marginTop: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#EFEBE4',
-  },
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  footer: {
-    padding: 16,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#EFEBE4',
-  },
-  errorText: {
-    color: '#C62828',
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  checkoutBtn: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    elevation: 2,
-  },
-  checkoutBtnDisabled: {
-    opacity: 0.7,
-  },
-  checkoutBtnText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  emptyIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: '#777777',
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 20,
-  },
-  exploreBtn: {
-    backgroundColor: '#FF5722',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  exploreBtnText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-});

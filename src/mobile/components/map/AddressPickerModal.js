@@ -13,19 +13,8 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import MapPicker from './MapPicker';
-
-const DEFAULT_COORDS = {
-  latitude: 46.5425,
-  longitude: 24.5575,
-};
-
-const isValidCoords = (value) =>
-  Number.isFinite(value?.latitude) &&
-  Number.isFinite(value?.longitude) &&
-  value.latitude >= -90 &&
-  value.latitude <= 90 &&
-  value.longitude >= -180 &&
-  value.longitude <= 180;
+import { DEFAULT_COORDS, isValidCoords } from '../../utils/geo';
+import { colors } from '../../theme';
 
 export default function AddressPickerModal({
   visible,
@@ -199,7 +188,7 @@ export default function AddressPickerModal({
             disabled={loadingLocation}
           >
             {loadingLocation ? (
-              <ActivityIndicator size="small" color="#FF5722" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <Text style={styles.gpsBtnText}>📍 Jelenlegi tartózkodási helyem használata</Text>
             )}
@@ -234,7 +223,7 @@ export default function AddressPickerModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
@@ -244,26 +233,26 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE1',
+    borderBottomColor: colors.border,
   },
   closeBtn: {
     paddingVertical: 4,
   },
   closeText: {
     fontSize: 14,
-    color: '#666666',
+    color: colors.muted,
     fontWeight: '600',
   },
   headerTitle: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#1A1A1A',
+    color: colors.text,
   },
   searchSection: {
     padding: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEBE4',
+    borderBottomColor: colors.border,
     gap: 10,
   },
   searchRow: {
@@ -272,17 +261,17 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#E8E3D9',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     height: 42,
     fontSize: 14,
-    color: '#1A1A1A',
+    color: colors.text,
   },
   searchBtn: {
-    backgroundColor: '#1E1E1E',
+    backgroundColor: colors.text,
     paddingHorizontal: 14,
     borderRadius: 10,
     justifyContent: 'center',
@@ -297,44 +286,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFF2EB',
+    backgroundColor: colors.primarySoft,
     paddingVertical: 10,
     borderRadius: 10,
   },
   gpsBtnText: {
-    color: '#FF5722',
+    color: colors.primary,
     fontWeight: 'bold',
     fontSize: 13,
   },
   mapContainer: {
     flex: 1,
-    backgroundColor: '#E8E3D9',
+    backgroundColor: colors.border,
   },
   bottomCard: {
     backgroundColor: '#FFFFFF',
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#EFEBE4',
+    borderTopColor: colors.border,
     gap: 10,
   },
   bottomLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#666666',
+    color: colors.muted,
   },
   selectedAddressInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#E8E3D9',
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     fontWeight: '600',
-    color: '#1A1A1A',
+    color: colors.text,
   },
   confirmBtn: {
-    backgroundColor: '#FF5722',
+    backgroundColor: colors.primary,
     paddingVertical: 15,
     borderRadius: 14,
     alignItems: 'center',

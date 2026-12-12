@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { colors } from '../../theme';
 
 const DEFAULT_REGION = {
   latitude: 46.5425,
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FF5722',
+    borderColor: colors.primary,
   },
   markerEmoji: {
     fontSize: 20,

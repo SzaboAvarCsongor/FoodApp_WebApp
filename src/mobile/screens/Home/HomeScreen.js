@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
-  StyleSheet,
   Text,
   View,
   TextInput,
@@ -9,8 +8,13 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
-import { fetchWithAuth } from '../services/api';
+import { fetchWithAuth } from '../../services/api';
+import useFavorites from '../../hooks/useFavorites';
+import usePolling from '../../hooks/usePolling';
+import { styles } from './styles';
+import { colors } from '../../theme';
 
 const DEFAULT_CATEGORIES = [
   { id: 'all', name: 'Mindegyik', icon: '🍽️' },
@@ -39,41 +43,50 @@ export default function HomeScreen({
   onSelectRestaurant,
   onOpenAddressPicker,
   deliveryAddress,
+  userId = null,
+  active = true,
   cartCount = 0,
 }) {
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [favorites, setFavorites] = useState({});
+  const { isFavorite, toggleFavorite } = useFavorites(userId);
 
-  useEffect(() => {
-    let active = true;
-
-    fetchWithAuth('/restaurants')
-      .then((data) => {
-        if (!Array.isArray(data)) {
-          throw new Error('A szerver étteremlistája érvénytelen.');
-        }
-        if (active) setRestaurants(data);
-      })
-      .catch((error) => {
-        if (!active) return;
-        console.error('Éttermek betöltési hiba:', error);
-        setRestaurants([]);
+  // Az étteremlista (és vele a Happy Hour állapota) a szerveren számolódik, ezért
+  // rendszeresen újratöltjük. Háttérben futva a hibát nem mutatjuk, a régi lista marad.
+  const loadRestaurants = useCallback(async (manual = false) => {
+    try {
+      const data = await fetchWithAuth('/restaurants');
+      if (!Array.isArray(data)) {
+        throw new Error('A szerver étteremlistája érvénytelen.');
+      }
+      setRestaurants(data);
+      setLoadError('');
+      hasLoadedRef.current = true;
+    } catch (error) {
+      console.error('Éttermek betöltési hiba:', error);
+      if (manual || !hasLoadedRef.current) {
         setLoadError(error.message || 'Nem sikerült betölteni az éttermeket.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+  // Amíg a főoldal látszik, 20 másodpercenként frissít; ha visszatérsz a főoldalra,
+  // vagy az app újra előtérbe kerül, azonnal.
+  usePolling(loadRestaurants, 20000, active, true);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadRestaurants(true);
+  };
 
   const availableCategories = restaurants
     .map((restaurant) => restaurant.category)
@@ -92,11 +105,7 @@ export default function HomeScreen({
     ]
     : DEFAULT_CATEGORIES;
 
-  const toggleFavorite = (id) => {
-    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const filteredRestaurants = restaurants.filter((r) => {
+  const matchingRestaurants = restaurants.filter((r) => {
     const matchesCategory =
       selectedCategory === 'all' ||
       String(r.category || '').toLocaleLowerCase() === selectedCategory.toLocaleLowerCase();
@@ -105,6 +114,19 @@ export default function HomeScreen({
       .includes(searchQuery.trim().toLocaleLowerCase());
     return matchesCategory && matchesSearch;
   });
+
+  // a kedvencnek jelölt éttermek kerülnek felülre, a sorrend egyébként változatlan
+  const filteredRestaurants = [
+    ...matchingRestaurants.filter((r) => isFavorite(r.id)),
+    ...matchingRestaurants.filter((r) => !isFavorite(r.id)),
+  ];
+
+  const scrollRef = useRef(null);
+  const restaurantsY = useRef(0);
+
+  const scrollToRestaurants = () => {
+    scrollRef.current?.scrollTo({ y: restaurantsY.current, animated: true });
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -139,7 +161,13 @@ export default function HomeScreen({
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+        }
+      >
         <View style={styles.searchContainer}>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
@@ -152,20 +180,42 @@ export default function HomeScreen({
 
         <View style={styles.heroBanner}>
           <View style={styles.heroContent}>
-            <Text style={styles.heroTag}>JÓ ÉTVÁGYAT! 🍕</Text>
-            <Text style={styles.heroTitle}>A kedvenc ételed,{'\n'}egyenesen hozzád.</Text>
+            <Text style={styles.eyebrow}>JÓ ÉTVÁGYAT! ✨</Text>
+            <Text style={styles.heroTitle}>
+              A kedvenc ételed,{'\n'}
+              <Text style={styles.heroTitleAccent}>egyenesen hozzád.</Text>
+            </Text>
             <Text style={styles.heroSubtitle}>
-              Fedezd fel a környéked legjobb éttermeit!
+              Fedezd fel a környéked legjobb éttermeit, és rendelj néhány kattintással.
             </Text>
 
-            <TouchableOpacity style={styles.heroCtaBtn}>
+            <TouchableOpacity style={styles.heroCtaBtn} onPress={scrollToRestaurants}>
               <Text style={styles.heroCtaText}>Éttermek felfedezése →</Text>
             </TouchableOpacity>
+
+            <View style={styles.heroTrust}>
+              <Text style={styles.heroTrustItem}>★ Kiváló éttermek</Text>
+              <Text style={styles.heroTrustItem}>⏱ Gyors kiszállítás</Text>
+            </View>
+          </View>
+
+          <View style={styles.heroArt}>
+            <View style={styles.heroCircle}>
+              <Text style={styles.heroCircleEmoji}>🍕</Text>
+            </View>
+            <View style={[styles.floatingBadge, styles.badgeTop]}>
+              <Text style={styles.floatingBadgeText}>Friss és finom!</Text>
+            </View>
+            <View style={[styles.floatingBadge, styles.badgeBottom]}>
+              <Text style={[styles.floatingBadgeText, styles.floatingBadgeAccent]}>
+                ♥ Neked készítve
+              </Text>
+            </View>
           </View>
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionSubTitle}>MIT KÍVÁNSZ?</Text>
+          <Text style={styles.eyebrow}>MIT KÍVÁNSZ?</Text>
           <Text style={styles.sectionTitle}>Válassz kategóriát</Text>
         </View>
 
@@ -191,9 +241,14 @@ export default function HomeScreen({
           })}
         </ScrollView>
 
-        <View style={styles.sectionHeaderBetween}>
+        <View 
+          style={styles.sectionHeaderBetween}
+          onLayout={(e) => {
+            restaurantsY.current = e.nativeEvent.layout.y;
+          }}
+          >
           <View>
-            <Text style={styles.sectionSubTitle}>VÁLOGATOTT NEKED</Text>
+            <Text style={styles.eyebrow}>VÁLOGATOTT NEKED</Text>
             <Text style={styles.sectionTitle}>Népszerű éttermek</Text>
           </View>
           <Text style={styles.restaurantCount}>{filteredRestaurants.length} étterem</Text>
@@ -202,7 +257,7 @@ export default function HomeScreen({
         <View style={styles.restaurantsGrid}>
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#FF5722" />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>Éttermek betöltése...</Text>
             </View>
           ) : filteredRestaurants.map((item) => (
@@ -221,12 +276,24 @@ export default function HomeScreen({
                   </View>
                 )}
 
+                {item.happy_hour_active && item.happy_hour_percent > 0 && (
+                  <View style={styles.happyBadge}>
+                    <Text style={styles.happyBadgeText}>
+                      Happy Hour −{item.happy_hour_percent}%
+                    </Text>
+                  </View>
+                )}
+
                 <TouchableOpacity
                   style={styles.favoriteBtn}
                   onPress={() => toggleFavorite(item.id)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel={
+                    isFavorite(item.id) ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez adás'
+                  }
                 >
                   <Text style={styles.favoriteHeart}>
-                    {favorites[item.id] ? '❤️' : '🤍'}
+                    {isFavorite(item.id) ? '❤️' : '🤍'}
                   </Text>
                 </TouchableOpacity>
 
@@ -269,7 +336,7 @@ export default function HomeScreen({
               onPress={() => {
                 setLoadError('');
                 setLoading(true);
-                setReloadKey((key) => key + 1);
+                loadRestaurants(true);
               }}
             >
               <Text style={styles.retryButtonText}>Újrapróbálás</Text>
@@ -291,357 +358,3 @@ export default function HomeScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: '#666666',
-    fontWeight: '500',
-  },
-  topHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE1',
-  },
-  addressContainer: {
-    flex: 1,
-  },
-  addressLabel: {
-    fontSize: 11,
-    color: '#8A8A8A',
-    fontWeight: '500',
-  },
-  addressSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  addressText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#222222',
-  },
-  dropdownArrow: {
-    fontSize: 10,
-    color: '#8A8A8A',
-  },
-  headerButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  cartBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#1E1E1E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  cartIcon: {
-    fontSize: 18,
-  },
-  cartBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: '#FF5722',
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  profileBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F0F0F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileIcon: {
-    fontSize: 18,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E8E3D9',
-    height: 46,
-  },
-  searchIcon: {
-    marginRight: 8,
-    fontSize: 16,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: '#222222',
-  },
-  heroBanner: {
-    backgroundColor: '#FFF2EB',
-    marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#FFE0D1',
-  },
-  heroContent: {
-    alignItems: 'flex-start',
-  },
-  heroTag: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#FF5722',
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2C1810',
-    lineHeight: 28,
-    marginBottom: 8,
-  },
-  heroSubtitle: {
-    fontSize: 13,
-    color: '#7A685D',
-    marginBottom: 16,
-  },
-  heroCtaBtn: {
-    backgroundColor: '#FF5722',
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-  },
-  heroCtaText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  sectionHeader: {
-    paddingHorizontal: 16,
-    marginTop: 24,
-    marginBottom: 10,
-  },
-  sectionHeaderBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    paddingHorizontal: 16,
-    marginTop: 24,
-    marginBottom: 12,
-  },
-  sectionSubTitle: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#FF5722',
-    letterSpacing: 0.8,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-  },
-  restaurantCount: {
-    fontSize: 12,
-    color: '#888888',
-  },
-  categoriesList: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: '#E8E3D9',
-    gap: 6,
-  },
-  categoryChipActive: {
-    backgroundColor: '#FF5722',
-    borderColor: '#FF5722',
-  },
-  categoryIcon: {
-    fontSize: 14,
-  },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#444444',
-  },
-  categoryTextActive: {
-    color: '#FFFFFF',
-  },
-  restaurantsGrid: {
-    paddingHorizontal: 16,
-    gap: 16,
-    marginBottom: 30,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#EFEBE4',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cardImageContainer: {
-    position: 'relative',
-    height: 160,
-    width: '100%',
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-  },
-  cardImagePlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFF2EB',
-  },
-  cardImagePlaceholderIcon: {
-    fontSize: 44,
-  },
-  favoriteBtn: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 20,
-    width: 32,
-    height: 32,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  favoriteHeart: {
-    fontSize: 14,
-  },
-  timeBadge: {
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  timeBadgeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#333333',
-  },
-  cardInfo: {
-    padding: 14,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    flex: 1,
-  },
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  ratingStar: {
-    color: '#FFB800',
-    fontSize: 14,
-  },
-  ratingText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#333333',
-  },
-  cardCategory: {
-    fontSize: 13,
-    color: '#777777',
-    marginBottom: 4,
-  },
-  cardDelivery: {
-    fontSize: 12,
-    color: '#999999',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-  },
-  emptyStateText: {
-    color: '#666666',
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  retryButton: {
-    marginTop: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#FF5722',
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  footer: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    borderTopWidth: 1,
-    borderTopColor: '#EFEBE4',
-  },
-  footerLogo: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#FF5722',
-  },
-  footerCopyright: {
-    fontSize: 12,
-    color: '#AAA',
-    marginTop: 4,
-  },
-});
